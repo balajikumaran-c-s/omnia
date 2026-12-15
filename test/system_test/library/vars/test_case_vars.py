@@ -222,6 +222,11 @@ TEST_CASES = {
         "step": ("telemetry", ("deploy", "verify", "--suite", "sources",
                                "--marker", "sanity")),
     },
+    "k8s_reboot_telemetry_kafka_local_storage_verify": {
+        "id": "SVT_K8S_REBOOT_032", "order": 4312, "stage": "verify_telemetry",
+        "title": "Verify Kafka local-storage PVCs and placement after reboot (ER-ORCH-011)",
+        "step": ("telemetry", ("deploy_sinks", "verify", "--marker", "sanity")),
+    },
     # ======================================================== theme observability
     # The cluster stages (prepare_base ... cluster_deploy) are skipped by default
     # (theme default_skip_stages): the theme runs on a deployed cluster.
@@ -503,6 +508,11 @@ TEST_CASES = {
         "title": "Telemetry deploy and verify (offline / Pulp)",
         "step": (_TEL, ("deploy", "exec")),
     },
+    "cluster_lifecycle_k8s_telemetry_sinks_verify": {
+        "id": "SVT_CLUSTER_LIFECYCLE_018", "order": 3071, "stage": "k8s_telemetry",
+        "title": "Telemetry deploy_sinks: Kafka local-storage sanity checks (ER-ORCH-011)",
+        "step": (_TEL, ("deploy_sinks", "verify", "--marker", "sanity")),
+    },
     # k8s_token_renew -------------------------------------------------
     "cluster_lifecycle_k8s_token_renew": {
         "id": "SVT_CLUSTER_LIFECYCLE_017", "order": 3090, "stage": "k8s_token_renew",
@@ -511,36 +521,159 @@ TEST_CASES = {
                          "--marker", "token_renew")),
     },
     # ============================================================ theme external_contract
+    # Phase 1 — image_build_manager stage
     "external_contract_remote_exec": {
-        "id": "SVT_EXTERNAL_CONTRACT_001", "order": 4000, "stage": "contract_remote",
+        "id": "SVT_EXTERNAL_CONTRACT_001", "order": 4000, "stage": "image_build_manager",
         "title": "Remote: run repo_manager on OIM1, fetch contract and certificate",
         "step": (_IMG, ("validate", "exec", "--suite", "contract_remote")),
         "env": {name: "" for name in (
             "SVT_EXTERNAL_OIM_IP", "SVT_EXTERNAL_OIM_USER", "SVT_EXTERNAL_OIM_SSH_PORT",
-            "SVT_EXTERNAL_OMNIA_PATH", "SVT_EXTERNAL_PROJECT_NAME", "SVT_EXTERNAL_OIM_PASS")},
+            "SVT_EXTERNAL_OMNIA_PATH", "SVT_EXTERNAL_PROJECT_NAME",
+            "SVT_EXTERNAL_OIM_KNOWN_HOSTS", "SVT_EXTERNAL_OIM_SKIP_HOST_KEY")},
     },
     "external_contract_prepare_exec": {
-        "id": "SVT_EXTERNAL_CONTRACT_002", "order": 4010, "stage": "contract_prepare",
+        "id": "SVT_EXTERNAL_CONTRACT_002", "order": 4010, "stage": "image_build_manager",
         "title": "Prepare: image_build_manager --tags prepare (registry and MinIO)",
         "step": (_IMG, ("prepare", "exec")),
     },
     "external_contract_prepare_verify": {
-        "id": "SVT_EXTERNAL_CONTRACT_003", "order": 4011, "stage": "contract_prepare",
+        "id": "SVT_EXTERNAL_CONTRACT_003", "order": 4011, "stage": "image_build_manager",
         "title": "Prepare: verification (registry, MinIO, S3 connectivity)",
         "step": (_IMG, ("prepare", "verify")),
     },
     "external_contract_validate_verify": {
-        "id": "SVT_EXTERNAL_CONTRACT_004", "order": 4020, "stage": "contract_validate",
+        "id": "SVT_EXTERNAL_CONTRACT_004", "order": 4020, "stage": "image_build_manager",
         "title": "Contract verification: schema, semantic, parse, extensibility (20 tests)",
         "step": (_IMG, ("validate", "verify", "--suite", "contract")),
     },
     "external_contract_build_exec": {
-        "id": "SVT_EXTERNAL_CONTRACT_005", "order": 4030, "stage": "contract_build",
+        "id": "SVT_EXTERNAL_CONTRACT_005", "order": 4030, "stage": "image_build_manager",
         "title": "Contract build: build images on OIM2 using fetched contract, "
                  "plus negative controls",
         "step": (_IMG, ("validate", "exec", "--suite", "contract")),
         # A missing contract fails (not skips) here: contract_remote must have fetched it.
         "env": {"REQUIRE_LIVE_REPO_STATUS": "1"},
+    },
+    # Phase 2 — cleanup stage. "always": runs even after an earlier step in this stage failed.
+    "external_contract_cleanup_remote": {
+        "id": "SVT_EXTERNAL_CONTRACT_006", "order": 4040, "stage": "cleanup",
+        "title": "Phase 2: clean image_build_manager and repo_manager on OIM1, verify removal",
+        "step": (_IMG, ("validate", "exec", "--suite", "contract_cleanup")),
+        # A missing OIM1 setting fails (not skips): the cleanup must not pass without OIM1.
+        "env": {"REQUIRE_EXTERNAL_OIM": "1"},
+        "always": True,
+    },
+    "external_contract_cleanup_local_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_007", "order": 4041, "stage": "cleanup",
+        "title": "Phase 2: clean image_build_manager on OIM2 (--tags cleanup)",
+        "step": (_IMG, ("cleanup", "exec")),
+        "always": True,
+    },
+    "external_contract_cleanup_local_verify": {
+        "id": "SVT_EXTERNAL_CONTRACT_008", "order": 4042, "stage": "cleanup",
+        "title": "Phase 2: verify the OIM2 cleanup (containers, services, S3, build_status)",
+        "step": (_IMG, ("cleanup", "verify")),
+        "always": True,
+    },
+    # Phase 3 — orchestrator stage
+    "external_contract_orch_remote_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_009", "order": 4050, "stage": "orchestrator",
+        "title": "Phase 3: run repo_manager and image_build_manager on OIM1, fetch contracts, configure orchestrator",
+        "step": (_ORCH, ("validate", "exec", "--suite", "contract_external")),
+        # A missing OIM1 setting or password fails (not skips): later steps need the contracts.
+        "env": {"REQUIRE_EXTERNAL_OIM": "1"},
+    },
+    "external_contract_orch_prepare_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_010", "order": 4058, "stage": "orchestrator",
+        "title": "Phase 3: image_build_manager --tags prepare on OIM2 (registry and MinIO)",
+        "step": (_IMG, ("prepare", "exec")),
+    },
+    "external_contract_orch_prepare_verify": {
+        "id": "SVT_EXTERNAL_CONTRACT_011", "order": 4059, "stage": "orchestrator",
+        "title": "Phase 3: prepare verification on OIM2 (registry, MinIO, S3)",
+        "step": (_IMG, ("prepare", "verify")),
+    },
+    "external_contract_orch_precheck_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_012", "order": 4060, "stage": "orchestrator",
+        "title": "Phase 3: orchestrator precheck on OIM2",
+        "step": (_ORCH, ("precheck", "exec")),
+    },
+    "external_contract_orch_precheck_verify": {
+        "id": "SVT_EXTERNAL_CONTRACT_013", "order": 4061, "stage": "orchestrator",
+        "title": "Phase 3: orchestrator precheck verification",
+        "step": (_ORCH, ("precheck", "verify")),
+    },
+    "external_contract_orch_deploy_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_014", "order": 4070, "stage": "orchestrator",
+        "title": "Phase 3: orchestrator provision on OIM2 with external contracts",
+        "run": ("-r", "orchestrator", "--tags", "provision"),
+    },
+    "external_contract_orch_pxeboot_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_015", "order": 4071, "stage": "orchestrator",
+        "title": "Phase 3: PXE boot nodes provisioned by orchestrator",
+        "run": ("-r", "orchestrator", "--tags", "pxeboot"),
+    },
+    "external_contract_orch_verify": {
+        "id": "SVT_EXTERNAL_CONTRACT_016", "order": 4080, "stage": "orchestrator",
+        "title": "Phase 3: verify provisioned cluster health",
+        "step": (_ORCH, ("pxeboot", "verify")),
+    },
+    # Phase 4a — cleanup_pre_telemetry stage. "always": runs even after an earlier step failed.
+    "external_contract_telemetry_cleanup_remote": {
+        "id": "SVT_EXTERNAL_CONTRACT_017", "order": 4090, "stage": "cleanup_pre_telemetry",
+        "title": "Phase 4a: clean image_build_manager and repo_manager on OIM1, verify removal",
+        "step": (_IMG, ("validate", "exec", "--suite", "contract_cleanup")),
+        "env": {"REQUIRE_EXTERNAL_OIM": "1"},
+        "always": True,
+    },
+    "external_contract_telemetry_cleanup_orch_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_018", "order": 4091, "stage": "cleanup_pre_telemetry",
+        "title": "Phase 4a: clean orchestrator on OIM2",
+        "step": (_ORCH, ("cleanup", "exec")),
+        "always": True,
+    },
+    "external_contract_telemetry_cleanup_local_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_019", "order": 4092, "stage": "cleanup_pre_telemetry",
+        "title": "Phase 4a: clean image_build_manager on OIM2",
+        "step": (_IMG, ("cleanup", "exec")),
+        "always": True,
+    },
+    "external_contract_telemetry_cleanup_local_verify": {
+        "id": "SVT_EXTERNAL_CONTRACT_020", "order": 4093, "stage": "cleanup_pre_telemetry",
+        "title": "Phase 4a: verify OIM2 cleanup (containers, services, S3, build_status)",
+        "step": (_IMG, ("cleanup", "verify")),
+        "always": True,
+    },
+    # Phase 4b — telemetry stage
+    "external_contract_telemetry_remote_exec": {
+        "id": "SVT_EXTERNAL_CONTRACT_021", "order": 4100, "stage": "telemetry",
+        "title": "Phase 4b: run repo_manager, image_build_manager and orchestrator on OIM1",
+        "step": (_TEL, ("validate", "exec", "--suite", "contract_telemetry")),
+        "env": {name: "" for name in (
+            "SVT_EXTERNAL_OIM_IP", "SVT_EXTERNAL_OIM_USER", "SVT_EXTERNAL_OIM_SSH_PORT",
+            "SVT_EXTERNAL_OMNIA_PATH", "SVT_EXTERNAL_PROJECT_NAME",
+            "SVT_EXTERNAL_OIM_KNOWN_HOSTS", "SVT_EXTERNAL_OIM_SKIP_HOST_KEY",
+            "SVT_NODE_PASSWORD", "SVT_SSH_KEY_PATH", "SVT_REPO_URL")},
+    },
+    "external_contract_telemetry_precheck": {
+        "id": "SVT_EXTERNAL_CONTRACT_022", "order": 4101, "stage": "telemetry",
+        "title": "Phase 4b: telemetry precheck on OIM2",
+        "run": ("-r", "telemetry", "--tags", "precheck"),
+    },
+    "external_contract_telemetry_validate": {
+        "id": "SVT_EXTERNAL_CONTRACT_023", "order": 4102, "stage": "telemetry",
+        "title": "Phase 4b: telemetry validate on OIM2",
+        "run": ("-r", "telemetry", "--tags", "validate"),
+    },
+    "external_contract_telemetry_deploy": {
+        "id": "SVT_EXTERNAL_CONTRACT_024", "order": 4103, "stage": "telemetry",
+        "title": "Phase 4b: deploy telemetry on OIM2 (all sinks and sources)",
+        "run": ("-r", "telemetry"),
+    },
+    "external_contract_telemetry_verify": {
+        "id": "SVT_EXTERNAL_CONTRACT_025", "order": 4104, "stage": "telemetry",
+        "title": "Phase 4b: verify telemetry deployment (sinks, pods, services)",
+        "step": (_TEL, ("deploy", "verify")),
     },
 }
 # ------------------------------------------------------ theme catalog_build

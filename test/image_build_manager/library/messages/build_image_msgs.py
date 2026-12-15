@@ -300,6 +300,10 @@ TEST_LOG_MSGS = {
     # Validate extended
     "input_config_ok": "image_build_config.yml present",
     "input_config_missing": "image_build_config.yml not found",
+    "oci_target_config_ok": "Target image_build_config.yml passes validate tag",
+    "oci_target_config_failed": "Target image_build_config.yml fails validate tag",
+    "oci_variant_ok": "External registry variant '{case}' matched its expected result",
+    "oci_variant_unexpected": "External registry variant '{case}' did not match its expected result",
 
     # repo_ssl_verify
     "repo_ssl_verify_ok": (
@@ -355,6 +359,14 @@ TEST_LOG_MSGS = {
         "Playbook did not reject the staged repo_status as expected (rc={rc})"
     ),
 
+    # Phase 2: cleanup
+    "contract_cleanup_remote_ok": "repo_manager cleanup completed on external OIM {ip}",
+    "contract_cleanup_remote_failed": "repo_manager cleanup failed on external OIM: {error}",
+    "contract_cleanup_verify_ok": "External OIM cleanup verified: {details}",
+    "contract_cleanup_verify_failed": "External OIM cleanup verification failed: {details}",
+    "contract_cleanup_staging_ok": "Local staging directory removed: {path}",
+    "contract_cleanup_staging_failed": "Failed to remove local staging directory: {path}",
+    "contract_cleanup_staging_absent": "Local staging directory already absent: {path}",
     # cleanup_images
     "cleanup_images_s3_ok": (
         "All S3 images deleted after cleanup_images"
@@ -402,6 +414,26 @@ TEST_LOG_MSGS = {
     "admin_ip_not_assigned": "Admin IP not assigned to any interface",
     "omnia_setup_ok": "omnia.sh setup completed",
     "omnia_setup_incomplete": "omnia.sh setup incomplete",
+
+    # OCI boot-ready contract
+    "oci_boot_ready_ok": "Boot set accepted: {versions}",
+    "oci_probe_ok": "{detail}",
+    "oci_probe_failed": "Expected {expected}; observed {observed}",
+    "oci_probe_skipped": (
+        "External registry lab not configured: set OMNIA_OCI_LAB_HOST, "
+        "OMNIA_OCI_LAB_CA_FILE and the lab credentials in test_creds.yml"
+    ),
+    "oci_canary_ok": "Credential canary absent from every probe output",
+    "oci_canary_failed": "Credential canary found in: {artifacts}",
+    "oci_temp_config_ok": "Session configuration is 0600 root-owned and removed",
+    "oci_temp_config_failed": "Session configuration check failed: state={state} removed={removed}",
+    "oci_input_ok": "Unsafe {field} rejected before any command",
+    "oci_input_failed": "Unsafe {field} was not rejected before commands ran",
+    "oci_provenance_ok": "{detail}",
+    "oci_provenance_failed": "Expected {expected}; observed {observed}",
+    "oci_boot_ready_rejected": "Image {kind} rejected, missing {path}",
+    "oci_layers_ok": "{shared} base layer(s) preserved and stored once",
+    "oci_layers_bad": "Layer preservation or sharing check failed",
 }
 
 # =============================================================================
@@ -613,6 +645,17 @@ TEST_ASSERT_MSGS = {
         "\u2551   3. Verify: /etc/profile.d/omnia-env.sh exists\n"
         "\u255a" + _BORDER + "\u255d\n"
     ),
+    "oci_probe_assert": "External registry probe check failed: {detail}",
+    "oci_canary_assert": "Credential canary leaked into: {artifacts}",
+    "oci_temp_config_assert": "Session configuration check failed: state={state} removed={removed}",
+    "oci_input_assert": "Unsafe {field} was not rejected before commands ran",
+    "oci_provenance_assert": "Provenance check failed: {detail}",
+    "oci_boot_ready_failed": (
+        "OCI boot-ready check did not behave as required: {error}"
+    ),
+    "oci_layers_failed": (
+        "OCI layer preservation or sharing check failed: {error}"
+    ),
 
     "contract_failed": (
         "\n\u2554" + _BORDER + "\u2557\n"
@@ -704,6 +747,25 @@ TEST_ASSERT_MSGS = {
         "\u255a" + _BORDER + "\u255d\n"
     ),
 
+    # Phase 2: cleanup assertions
+    "contract_cleanup_remote_failed": (
+        "repo_manager cleanup failed on external OIM: {error}\n"
+        "HOW TO FIX:\n"
+        "  1. SSH to the external OIM and run repo_manager --tags cleanup manually\n"
+        "  2. Check repo_manager logs on the external OIM"
+    ),
+    "contract_cleanup_verify_failed": (
+        "External OIM cleanup verification failed: {details}\n"
+        "HOW TO FIX:\n"
+        "  1. SSH to the external OIM and check if repo_status.yml still exists\n"
+        "  2. Run repo_manager --tags cleanup again"
+    ),
+    "contract_cleanup_staging_failed": (
+        "Failed to remove local staging directory: {path}\n"
+        "HOW TO FIX:\n"
+        "  1. Remove it manually: rm -rf {path}\n"
+        "  2. Check file permissions"
+    ),
     # Phase 1: remote repo_manager assertions
     "contract_remote_oim_not_ready": (
         "\n\u2554" + _BORDER + "\u2557\n"
